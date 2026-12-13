@@ -310,6 +310,22 @@ describe("GitHub workflows", () => {
     assert.match(ci.text, /audit:signatures/);
   });
 
+  test("the issue summary job runs only for the owner, members, and collaborators", () => {
+    // It sends the issue text to a model while holding `issues: write`, so an outside reporter
+    // must not be able to steer it.
+    const summary = workflows.find(({ file }) => file === "summary.yml");
+    assert.ok(summary, "summary.yml must exist");
+    const guard = /^ {4}if:([\s\S]*?)(?=^ {4}[a-z-]+:)/m.exec(summary.text)?.[1];
+    assert.ok(guard, "the summary job needs a job-level `if:` on the author");
+    assert.match(guard, /github\.event\.issue\.author_association/);
+    for (const role of ["OWNER", "MEMBER", "COLLABORATOR"]) {
+      assert.match(guard, new RegExp(`\\b${role}\\b`));
+    }
+    for (const role of ["NONE", "CONTRIBUTOR", "FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR"]) {
+      assert.doesNotMatch(guard, new RegExp(`\\b${role}\\b`));
+    }
+  });
+
   test("CI cancels superseded pull request runs but never a run on main", () => {
     const ci = workflows.find(({ file }) => file === "ci.yml");
     assert.match(ci.text, /^concurrency:/m);

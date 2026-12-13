@@ -32,7 +32,7 @@ All notable changes to this project are recorded here, in the
 - `CLAUDE.md` and `GEMINI.md` import `AGENTS.md`.
 - Dependencies updated, with their declared minimums raised to match: `ejs` 7.0.2,
   `supertest` 7.3.2, and `pm2` 7.1.2.
-- The Trivy image in `container.yml` is pinned to 0.76.2 by digest.
+- The Trivy image in `container.yml` is pinned to 0.77.0 by digest.
 - `release.yml` sets `package-manager-cache: false`, because `setup-node` turns caching on by
   itself, and the EditorConfig exemption for `package.json` now matches the file (found by
   super-linter, which now lints every file cleanly).
@@ -70,6 +70,14 @@ All notable changes to this project are recorded here, in the
   the job that holds a write token.
 - The docs run PM2 with `npx --no-install`, and the Docker example adds
   `--security-opt=no-new-privileges`, as the container workflow does.
+- `pm2` is raised to 7.1.4, which pins `ws` 8.23.1 and fixes GHSA-37g9-w4hg-h9qr (a memory
+  exhaustion DoS in `ws`) that `npm audit` reported against `pm2` 7.0.0 to 7.1.3.
+- The base image digest is now Node 26.14.0, which has 25 fixable HIGH findings in Trivy against
+  32 in the previous digest.
+- The image no longer contains npm or npx (the final stage removes them), which removes the 20
+  fixable HIGH findings in npm's bundled `tar`. Five in Debian packages remain.
+- The issue summary workflow runs only for the owner, members, and collaborators, so an outside
+  reporter cannot steer the model that holds `issues: write`.
 
 ## See also
 

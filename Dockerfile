@@ -13,17 +13,22 @@
 # does not read. The Node major matches .nvmrc and the `engines` field. The base image is pinned
 # by digest, so a rebuild is the same build; Dependabot's docker entry proposes new digests.
 
-FROM node:26-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS deps
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS deps
 WORKDIR /app
 # .npmrc carries ignore-scripts, engine-strict and min-release-age, so it must be copied.
 COPY .npmrc package.json package-lock.json ./
 COPY packages/express-static-serve/package.json packages/express-static-serve/
 RUN npm ci --omit=dev --workspace=express-static-serve
 
-FROM node:26-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
 ENV NODE_ENV=production \
     PORT=3000
 WORKDIR /app
+
+# The server runs `node` directly, so npm and npx are dead weight here (the deps stage above keeps
+# them for `npm ci`). npm bundles its own `tar`, which Trivy reports. Runs as root, before USER.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node package.json ./
 COPY --chown=node:node packages/express-static-serve/package.json \

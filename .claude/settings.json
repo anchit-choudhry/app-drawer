@@ -27,7 +27,12 @@
       "Bash(awk 'length > 100 {print FILENAME\": \"FNR\": \"length}' *)",
       "Bash(awk 'length > 100' *)",
       "Bash(npm run audit:signatures)",
-      "Bash(docker buildx imagetools inspect *)"
+      "Bash(docker buildx imagetools inspect *)",
+      "Bash(docker info *)",
+      "Bash(docker system df)",
+      "Bash(docker volume ls*)",
+      "Bash(npm config ls*)",
+      "Bash(command -v *)"
     ],
     "deny": [
       "Bash(npm install --global *)",

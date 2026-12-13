@@ -78,6 +78,23 @@ describe("Dockerfile", () => {
     assert.ok(lines.some((line) => /^COPY \.npmrc\b/.test(line)));
   });
 
+  test("removes npm and npx from the final stage while still root", () => {
+    // The server runs `node` directly. npm bundles its own copy of `tar`, which a Trivy scan
+    // reports, and nothing in the image needs it. The `deps` stage keeps npm for `npm ci`.
+    // Node 26 images no longer ship corepack, so there is nothing of it to remove.
+    const finalStage = lines.slice(lines.map((line) => line.startsWith("FROM ")).lastIndexOf(true));
+    const removal = finalStage.findIndex(
+      (line) =>
+        line.startsWith("RUN ") &&
+        ["/usr/local/lib/node_modules/npm", "/usr/local/bin/npm", "/usr/local/bin/npx"].every(
+          (target) => line.includes(target)
+        )
+    );
+    assert.notEqual(removal, -1, "the final stage must remove npm and npx");
+    const user = finalStage.findIndex((line) => line.startsWith("USER "));
+    assert.ok(removal < user, "the removal must run before USER, while the stage is still root");
+  });
+
   test("never copies dist/ into the image", () => {
     const copies = lines.filter((line) => /^(COPY|ADD) /.test(line));
     assert.ok(copies.length > 0);

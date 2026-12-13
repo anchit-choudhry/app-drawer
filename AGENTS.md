@@ -131,10 +131,10 @@ headers.
   forwards all of them in its `env` block (with `NODE_ENV=production`), as strings, with an empty
   string for a variable that has no value. A reload from the ecosystem file applies only that
   block, so a variable that is not exported on the reload goes back to its default: checked with
-  PM2 7.1.1, `LOG_FORMAT=json` at start became `combined` after a reload that did not export it,
-  and a `PORT` exported on the reload took effect. A bad value stops the reload in the terminal
-  and leaves the workers running. Reload from the ecosystem file, never by app name with
-  `--update-env`, which hands the shell environment to the workers.
+  PM2 7.1.1 and again with 7.1.4 (2026-12-06), `LOG_FORMAT=json` at start became `combined` after
+  a reload that did not export it, and a `PORT` exported on the reload took effect. A bad value
+  stops the reload in the terminal and leaves the workers running. Reload from the ecosystem file,
+  never by app name with `--update-env`, which hands the shell environment to the workers.
 - **Docker image:** the `Dockerfile` runs `node --disable-proto=delete` on `server.js` directly as
   the `node` user, with no PM2, on the Node major in `.nvmrc`, with the base image pinned by
   digest (Dependabot's `docker` entry proposes new digests). The install step reads only the
@@ -143,7 +143,12 @@ headers.
   that every local module the server loads is copied, the non-root user, no `dist/` in `COPY`, no
   `--permission`, and the health check. The image was built and run read-only with no capabilities
   and a mounted `dist/` on 2026-11-15 (digest-pinned base, `lib/` copied, no PM2, user 1000,
-  healthy after about 8 seconds, SIGTERM exit 0, 378 MB).
+  healthy after about 8 seconds, SIGTERM exit 0, 378 MB), and again on 2026-12-06 with the
+  Node 26.14.0 digest (same checks as `container.yml`, all passed except its Trivy scan). The
+  final stage removes npm and npx, because npm bundles a `tar` that Trivy reported (20 fixable
+  HIGH CVEs) and the server runs `node` directly; the `deps` stage keeps npm for `npm ci`. Five
+  fixable HIGH CVEs remain in three Debian packages (`libssl3t64`, `openssl-provider-legacy`,
+  `libzstd1`), which only a rebuilt base image fixes, so the scan still fails.
 - **Missing `dist/`:** the server still starts and `GET /` still reports `UP`; only the startup
   warning and 404s on every other path reveal a bad deploy. Startup problems are reported by PM2
   instance 0 only (`NODE_APP_INSTANCE`), so a cluster logs them once. A `dist/` with a manifest
@@ -231,13 +236,14 @@ Tests and checks:
   files carry the same version with `pm2` only in the root.
 - **Lockfile integrity:** if `package-lock.json` is missing `resolved` or `integrity` fields,
   `npm install` alone will not fix it while `node_modules` still exists; remove both first.
-- **Transitive vulnerability overrides:** none today. `pm2` 7.1.2 pins `js-yaml` 4.3.2 itself and
-  no longer depends on `chokidar` (`braces`) or `proxy-agent` (`get-uri`, `basic-ftp`), so the
-  `js-yaml` and `basic-ftp` overrides and the `braces` Trivy and OSV exceptions were removed on
-  2026-10-31. If an advisory needs one again, pin the fixed version under `overrides` in the root
-  `package.json` and apply it with `npm update <pkg>`; deleting a package's lockfile entry instead
-  leaves it uninstalled. Add a Trivy or OSV exception only for an advisory with no fixed release,
-  and give it an expiry.
+- **Transitive vulnerability overrides:** none today. `pm2` 7.1.4 pins `ws` 8.23.1 itself, which
+  fixes GHSA-37g9-w4hg-h9qr (a memory exhaustion DoS in `ws` 8.0.0 to 8.22.2) that `pm2` 7.1.2 and
+  7.1.3 carried, so the `ws` override added and removed on 2026-12-06 is gone and the `pm2`
+  minimum is `^7.1.4`. The `js-yaml` and `basic-ftp` overrides and the `braces` Trivy and OSV
+  exceptions were removed on 2026-10-31. If an advisory needs one again, pin the fixed version
+  under `overrides` in the root `package.json` and apply it with `npm update <pkg>`; deleting a
+  package's lockfile entry instead leaves it uninstalled. Add a Trivy or OSV exception only for an
+  advisory with no fixed release, and give it an expiry.
 - **Workflows:** CodeQL, DevSkim, njsscan, and OSV Scanner run on push to `main`, on pull requests
   targeting `main`, and on a weekly schedule; Dependency Review runs on pull requests only.
   `ci.yml` runs `npm ci`, `test:coverage`, and `audit:signatures` on the Node version in
@@ -259,8 +265,10 @@ Tests and checks:
   hand, because Dependabot does not see it. The long pinned lines exceed 100 characters, which the
   YAML linter only warns about. Dependabot waits 7 days (`cooldown`) before proposing a version,
   matching `min-release-age`, and groups npm minor and patch bumps into one pull request.
+  `summary.yml` sends issue text to a model while holding `issues: write`, so its job runs only
+  when `author_association` is `OWNER`, `MEMBER`, or `COLLABORATOR`.
   `test/supply-chain.test.js` enforces the pinning, the permissions, the timeouts, the checkout
-  and `run:` rules, and the image pins.
+  and `run:` rules, the image pins, and that guard.
 - **Linting scope:** `super-linter` (the `super-linter/super-linter/slim` action, pinned to a SHA
   like every other action) runs with `VALIDATE_ALL_CODEBASE: false`, but still lints the full
   content of any changed file, not just changed lines.

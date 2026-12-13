@@ -10,6 +10,12 @@ permissions:
 
 jobs:
   summary:
+    # The issue text goes to a model and this job can write to issues, so only the owner, members,
+    # and collaborators get a summary. Other reporters (author_association NONE, CONTRIBUTOR,
+    # FIRST_TIMER, and so on) could otherwise steer the model with a crafted issue.
+    if: >-
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+      github.event.issue.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
