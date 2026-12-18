@@ -10,7 +10,14 @@ permissions:
 
 jobs:
   summary:
+    # The issue text goes to a model and this job can write to issues, so only the owner, members,
+    # and collaborators get a summary. Other reporters (author_association NONE, CONTRIBUTOR,
+    # FIRST_TIMER, and so on) could otherwise steer the model with a crafted issue.
+    if: >-
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+      github.event.issue.author_association)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       issues: write
       models: read
@@ -19,7 +26,7 @@ jobs:
     steps:
       - name: Run AI inference
         id: inference
-        uses: actions/ai-inference@b81b2afb8390ee6839b494a404766bef6493c7d9 # v1
+        uses: actions/ai-inference@2c43c91ae16266ca159d311430343c67a5ffa222 # v3
         with:
           prompt: |
             Summarize the following GitHub issue in one paragraph:

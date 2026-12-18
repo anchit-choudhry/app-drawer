@@ -19,14 +19,15 @@ permissions:
 jobs:
   dependency-review:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       # Required by the `comment-summary-in-pr` option below. Granted at job level only, per
-      # the repo's workflow permissions policy (see CLAUDE.md, GitHub Actions policy).
+      # the repo's workflow permissions policy (see AGENTS.md, GitHub Actions policy).
       pull-requests: write
     steps:
       - name: "Checkout repository"
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
