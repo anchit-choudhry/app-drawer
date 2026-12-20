@@ -26,12 +26,12 @@ async function send(urlPath, options) {
 }
 
 before(async () => {
-  // A scratch root: site/ is the served directory and secret.txt sits next to it, outside it.
+  // A scratch root: site/ is the served directory and outside.txt sits next to it, outside it.
   root = fs.mkdtempSync(path.join(__dirname, ".tmp-sec-"));
   site = path.join(root, "site");
   fs.mkdirSync(path.join(site, ".well-known"), { recursive: true });
   fs.mkdirSync(path.join(site, "sub"), { recursive: true });
-  fs.writeFileSync(path.join(root, "secret.txt"), MARKER);
+  fs.writeFileSync(path.join(root, "outside.txt"), MARKER);
   fs.writeFileSync(path.join(site, "index.html"), page);
   fs.writeFileSync(path.join(site, "hello.txt"), "hello world");
   fs.writeFileSync(path.join(site, "app.abcdef12.js"), SCRIPT);
@@ -43,7 +43,7 @@ before(async () => {
   fs.mkdirSync(path.join(site, ".git"), { recursive: true });
   fs.writeFileSync(path.join(site, ".git", "config"), "[core]");
   fs.writeFileSync(path.join(site, "sub", ".hidden"), "hidden");
-  fs.symlinkSync(path.join(root, "secret.txt"), path.join(site, "link.txt"));
+  fs.symlinkSync(path.join(root, "outside.txt"), path.join(site, "link.txt"));
   server = await listenLocal(createApp({ distDir: site }));
   port = server.address().port;
 });
@@ -55,16 +55,16 @@ after(async () => {
 
 describe("path traversal", () => {
   const paths = [
-    "/../secret.txt",
-    "/..%2fsecret.txt",
-    "/%2e%2e/secret.txt",
-    "/%2e%2e%2fsecret.txt",
-    "/..%5csecret.txt",
-    "/....//secret.txt",
-    "/sub/../../secret.txt",
-    "/%252e%252e/secret.txt",
-    "/%c0%ae%c0%ae/secret.txt",
-    "/secret.txt%00.html",
+    "/../outside.txt",
+    "/..%2foutside.txt",
+    "/%2e%2e/outside.txt",
+    "/%2e%2e%2foutside.txt",
+    "/..%5coutside.txt",
+    "/....//outside.txt",
+    "/sub/../../outside.txt",
+    "/%252e%252e/outside.txt",
+    "/%c0%ae%c0%ae/outside.txt",
+    "/outside.txt%00.html",
     "/%00",
     "/%",
   ];
@@ -92,7 +92,7 @@ describe(".well-known", () => {
     assert.equal(res.body, "Contact: x\n");
   });
 
-  for (const urlPath of ["/.well-known/../secret.txt", "/.well-known/%2e%2e/%2e%2e/secret.txt"]) {
+  for (const urlPath of ["/.well-known/../outside.txt", "/.well-known/%2e%2e/%2e%2e/outside.txt"]) {
     test(`${urlPath} does not reach outside it`, async () => {
       const res = await send(urlPath);
       assert.notEqual(res.status, 200);

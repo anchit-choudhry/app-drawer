@@ -39,6 +39,12 @@ repository. The shared guidance for every agent lives in `AGENTS.md`, which is i
   `find -delete` on anything that resolves outside the repository, or cannot be resolved (an unset
   variable, `cd "$X"`). `block-dangerous-git.sh` blocks a force push to `main` or `master` or with
   no branch named, `--mirror`, `reset --hard`, `clean -f`, and `branch -D`, in any flag spelling.
+- **Mirror files:** a change to `.claude/` skills, agents or rules needs the matching `.gemini/`
+  stub and `GEMINI.md` update (see `AGENTS.md` Layout); `docs-drift.test.js` catches some drift.
+- **Python:** run it only through the shared venv `../../../tools/myenv/bin/python`; never bare
+  `python3` (the owner's standing rule, also for subagents).
+- **Stale handoff notes:** `.remember/` entries about commit or push state go stale. Run
+  `git status` and `git log -3` before repeating a "committed" or "uncommitted" claim.
 - **Personal sound hook:** `.claude/hooks/notification-alert.sh` plays a macOS sound on
   notifications. It is git-ignored and registered in the git-ignored `.claude/settings.local.json`,
   not in the shared `settings.json`; the same script step creates that registration.

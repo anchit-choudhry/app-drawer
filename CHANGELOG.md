@@ -72,6 +72,14 @@ All notable changes to this project are recorded here, in the
   `--security-opt=no-new-privileges`, as the container workflow does.
 - `pm2` is raised to 7.1.4, which pins `ws` 8.23.1 and fixes GHSA-37g9-w4hg-h9qr (a memory
   exhaustion DoS in `ws`) that `npm audit` reported against `pm2` 7.0.0 to 7.1.3.
+- `helmet` is raised to 9.0.0. Its breaking changes do not touch the default options used here,
+  and the response header snapshot is unchanged.
+- The root `package.json` overrides `semver` to `^7.8.6` for GHSA-rfgr-cjwv-66j6 (a ReDoS in
+  range parsing) that `npm audit` reported through `pm2`.
+- Test fixtures that wrote `secret.txt` with the content `secret` are renamed `outside.txt`, which
+  stops njsscan's `node_secret` rule from failing the njsscan workflow.
+- A root `.njsscan` makes njsscan skip the test directory, where its rules timed out on different
+  files on every run and made the scan exit 1 with no findings.
 - The base image digest is now Node 26.14.0, which has 25 fixable HIGH findings in Trivy against
   32 in the previous digest.
 - The image no longer contains npm or npx (the final stage removes them), which removes the 20

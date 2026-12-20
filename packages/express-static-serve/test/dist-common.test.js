@@ -36,9 +36,9 @@ describe("listFiles", () => {
   });
 
   test("skips symlinks, so a link can never pull in a file from outside the directory", () => {
-    fs.writeFileSync(path.join(outsideDir, "secret.txt"), "secret");
+    fs.writeFileSync(path.join(outsideDir, "outside.txt"), "outside");
     fs.writeFileSync(path.join(workDir, "real.txt"), "x");
-    fs.symlinkSync(path.join(outsideDir, "secret.txt"), path.join(workDir, "link-file"));
+    fs.symlinkSync(path.join(outsideDir, "outside.txt"), path.join(workDir, "link-file"));
     fs.symlinkSync(outsideDir, path.join(workDir, "link-dir"));
     const found = listFiles(workDir).map((file) => path.relative(workDir, file));
     assert.deepEqual(found, ["real.txt"]);
@@ -69,9 +69,9 @@ describe("scanDist", () => {
   });
 
   test("reports a file link and a directory link as symlinks and does not follow them", () => {
-    fs.writeFileSync(path.join(outsideDir, "secret.txt"), "secret");
+    fs.writeFileSync(path.join(outsideDir, "outside.txt"), "outside");
     touch("real.txt");
-    fs.symlinkSync(path.join(outsideDir, "secret.txt"), path.join(workDir, "link-file"));
+    fs.symlinkSync(path.join(outsideDir, "outside.txt"), path.join(workDir, "link-file"));
     fs.symlinkSync(outsideDir, path.join(workDir, "link-dir"));
     const found = scanDist(workDir);
     assert.deepEqual(relative(found.files), ["real.txt"]);

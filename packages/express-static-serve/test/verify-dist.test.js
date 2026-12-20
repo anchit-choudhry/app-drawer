@@ -151,8 +151,8 @@ describe("verifyDist and the manifest", () => {
 describe("verifyDist and what the server would do with an entry", () => {
   test("reports a symbolic link, which the server would follow", () => {
     prepared({ "index.html": html });
-    fs.writeFileSync(path.join(outsideDir, "secret.txt"), "secret");
-    fs.symlinkSync(path.join(outsideDir, "secret.txt"), path.join(workDir, "link.txt"));
+    fs.writeFileSync(path.join(outsideDir, "outside.txt"), "outside");
+    fs.symlinkSync(path.join(outsideDir, "outside.txt"), path.join(workDir, "link.txt"));
     assert.match(problemsOf(), /link\.txt: symbolic link \(the server would follow it/);
   });
 

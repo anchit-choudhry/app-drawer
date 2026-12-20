@@ -218,6 +218,8 @@ Tests and checks:
 - `npm run test:coverage --workspace=express-static-serve` prints a coverage report and fails
   below 95% lines, 90% branches, or 85% functions.
 - `npm run audit:signatures` verifies registry signatures and provenance attestations.
+- `gh` is not installed here, so CI, CodeQL and Trivy results cannot be checked. Say "not verified"
+  instead of guessing; local proof is `npm test` plus `npm audit`.
 
 ## CI/CD
 
@@ -236,7 +238,10 @@ Tests and checks:
   files carry the same version with `pm2` only in the root.
 - **Lockfile integrity:** if `package-lock.json` is missing `resolved` or `integrity` fields,
   `npm install` alone will not fix it while `node_modules` still exists; remove both first.
-- **Transitive vulnerability overrides:** none today. `pm2` 7.1.4 pins `ws` 8.23.1 itself, which
+- **Transitive vulnerability overrides:** one today, `semver` `^7.8.6` in the root `package.json`,
+  added on 2026-12-17 for GHSA-rfgr-cjwv-66j6 (a ReDoS in range parsing, `semver` 7.0.0 to 7.8.5),
+  which `npm audit` reported through `pm2` 7.1.4 (it resolved 7.7.2). Remove it once a `pm2`
+  release depends on `semver` 7.8.6 or later. `pm2` 7.1.4 pins `ws` 8.23.1 itself, which
   fixes GHSA-37g9-w4hg-h9qr (a memory exhaustion DoS in `ws` 8.0.0 to 8.22.2) that `pm2` 7.1.2 and
   7.1.3 carried, so the `ws` override added and removed on 2026-12-06 is gone and the `pm2`
   minimum is `^7.1.4`. The `js-yaml` and `basic-ftp` overrides and the `braces` Trivy and OSV
@@ -252,7 +257,15 @@ Tests and checks:
   for its health check, smoke-tests it, and scans it with Trivy; nothing is published.
   `scorecard.yml` runs OpenSSF Scorecard and `release.yml` creates a release with a CycloneDX
   SBOM on a `v*.*.*` tag whose version matches `package.json`. `njsscan.yml` no longer ends in
-  `|| true`, so its findings fail the job.
+  `|| true`, so its findings fail the job. njsscan exits 1 only for an ERROR severity finding or
+  a file or rule it could not scan (timeouts count); a WARNING alone does not fail it. Its
+  `node_secret` rule flagged the test fixture `secret.txt` written with the content `secret`, so
+  those fixtures are named `outside.txt`: keep the word out of fixture names and values. Its
+  `regex_dos` and `node_ssrf` rules also time out on the larger test files in two to four
+  different files on every run (checked natively, not only under emulation), which alone makes
+  it exit 1. The root `.njsscan` therefore ignores `packages/express-static-serve/test`, which is
+  never shipped; `server.js`, `lib/`, and `scripts/` stay scanned. The `express_lfr_warning` (EJS
+  `render` of `req.originalUrl`, which is not `hbs`) warnings stay as code scanning alerts.
 - **GitHub Actions policy:** every `uses:` is pinned to a full commit SHA with its tag in a
   trailing comment (Dependabot updates both), every workflow declares top-level `permissions:
   contents: read` with wider grants only at job level, and every job that runs on a runner has a

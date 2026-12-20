@@ -4,14 +4,12 @@
       "Bash(git -C packages/express-static-serve diff *)",
       "Bash(git -C packages/express-static-serve log *)",
       "Bash(git -C packages/express-static-serve status*)",
-      "Bash(git branch -d *)",
       "Bash(git check-ignore *)",
       "Bash(git diff *)",
       "Bash(git log *)",
       "Bash(git show *)",
       "Bash(git status*)",
       "Bash(npm audit)",
-      "Bash(npm audit --*)",
       "Bash(npm ci --dry-run*)",
       "Bash(npm fund*)",
       "Bash(npm ls*)",
@@ -44,7 +42,36 @@
       "Bash(npm audit fix*--force*)",
       "Bash(git * --out*)",
       "Bash(git * --upload-pack*)",
-      "Bash(git * --receive-pack*)"
+      "Bash(git * --receive-pack*)",
+      "Bash(git push*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean*)",
+      "Bash(git checkout -- *)",
+      "Bash(git restore *)",
+      "Bash(git branch -D*)",
+      "Bash(git branch -d*)",
+      "Bash(git branch -m*)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git worktree remove*)",
+      "Bash(git worktree prune*)",
+      "Bash(git rebase*)",
+      "Bash(git filter-branch*)",
+      "Bash(git update-ref -d*)",
+      "Bash(find * -delete*)",
+      "Bash(docker system prune*)",
+      "Bash(docker volume rm*)",
+      "Bash(docker volume prune*)",
+      "Bash(docker image prune*)",
+      "Bash(docker compose down -v*)",
+      "Bash(docker compose down --volumes*)",
+      "Bash(docker rm -f*)",
+      "Bash(pnpm audit --fix*)",
+      "Bash(pnpm audit fix*)",
+      "Bash(npm audit fix*)"
+    ],
+    "ask": [
+      "Bash(rm *)"
     ]
   },
   "hooks": {
@@ -63,6 +90,21 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/warn-core-files.sh\""
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-typography-dashes.sh\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-test-gotchas.sh\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-scratch-outside-repo.sh\"",
+            "timeout": 10
           }
         ]
       },
@@ -80,6 +122,47 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-git-commit.sh\""
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-system-python.sh\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-pm2-update-env.sh\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-scratch-outside-repo.sh\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-tmp-writes.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/remind-mirror-docs.sh\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/test-after-core-edit.sh\"",
+            "timeout": 240
           }
         ]
       }
