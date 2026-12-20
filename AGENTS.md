@@ -35,6 +35,9 @@ headers.
 - `docs/`: `architecture.md`, `threat-model.md`, `runbook.md`, `adr/` (decision records), and
   `superpowers/` (local design specs and implementation plans for larger changes; git-ignored,
   never committed).
+- `plan-todo.md`: the only list of open work (owner actions and parked decisions). Done work goes
+  to `CHANGELOG.md`, and the old history of the second uplift sits in the git-ignored
+  `.superpowers/archive/`. Never use `GEMINI.md` or `.remember/` as a backlog.
 
 ## Architecture
 
@@ -146,9 +149,12 @@ headers.
   healthy after about 8 seconds, SIGTERM exit 0, 378 MB), and again on 2026-12-06 with the
   Node 26.14.0 digest (same checks as `container.yml`, all passed except its Trivy scan). The
   final stage removes npm and npx, because npm bundles a `tar` that Trivy reported (20 fixable
-  HIGH CVEs) and the server runs `node` directly; the `deps` stage keeps npm for `npm ci`. Five
-  fixable HIGH CVEs remain in three Debian packages (`libssl3t64`, `openssl-provider-legacy`,
-  `libzstd1`), which only a rebuilt base image fixes, so the scan still fails.
+  HIGH CVEs) and the server runs `node` directly; the `deps` stage keeps npm for `npm ci`. The
+  Node 26.14.0 digest still left five fixable HIGH CVEs in Debian packages, so the base moved on
+  2026-12-20 to the Node 26.15.1 digest (Debian 13.8), where the same Trivy 0.77.0 scan, with the
+  flags of `container.yml`, reports 0 HIGH or CRITICAL findings, and the locked-down smoke test
+  passed (healthy, `UP`, CSP and `no-cache` headers, user 1000, no PM2, SIGTERM exit 0). The
+  Container workflow itself is not verified (no `gh`).
 - **Missing `dist/`:** the server still starts and `GET /` still reports `UP`; only the startup
   warning and 404s on every other path reveal a bad deploy. Startup problems are reported by PM2
   instance 0 only (`NODE_APP_INSTANCE`), so a cluster logs them once. A `dist/` with a manifest

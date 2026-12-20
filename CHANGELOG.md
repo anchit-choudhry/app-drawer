@@ -83,7 +83,9 @@ All notable changes to this project are recorded here, in the
 - The base image digest is now Node 26.14.0, which has 25 fixable HIGH findings in Trivy against
   32 in the previous digest.
 - The image no longer contains npm or npx (the final stage removes them), which removes the 20
-  fixable HIGH findings in npm's bundled `tar`. Five in Debian packages remain.
+  fixable HIGH findings in npm's bundled `tar`. Five in Debian packages remained.
+- The base image digest is now Node 26.15.1 (Debian 13.8), for which a local Trivy 0.77.0 scan
+  reports no fixable HIGH or CRITICAL finding, which clears the five Debian findings.
 - The issue summary workflow runs only for the owner, members, and collaborators, so an outside
   reporter cannot steer the model that holds `issues: write`.
 

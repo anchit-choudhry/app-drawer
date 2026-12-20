@@ -13,14 +13,14 @@
 # does not read. The Node major matches .nvmrc and the `engines` field. The base image is pinned
 # by digest, so a rebuild is the same build; Dependabot's docker entry proposes new digests.
 
-FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS deps
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS deps
 WORKDIR /app
 # .npmrc carries ignore-scripts, engine-strict and min-release-age, so it must be copied.
 COPY .npmrc package.json package-lock.json ./
 COPY packages/express-static-serve/package.json packages/express-static-serve/
 RUN npm ci --omit=dev --workspace=express-static-serve
 
-FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 ENV NODE_ENV=production \
     PORT=3000
 WORKDIR /app
