@@ -31,11 +31,15 @@ All notable changes to this project are recorded here, in the
 - PM2 moved to the root `package.json`, and the Docker image no longer contains it.
 - `CLAUDE.md` and `GEMINI.md` import `AGENTS.md`.
 - Dependencies updated, with their declared minimums raised to match: `ejs` 7.0.2,
-  `supertest` 7.3.2, and `pm2` 7.1.2.
+  `supertest` 7.3.2, and `pm2` 7.1.4.
+- `packageManager` pins npm 11.21.3.
+- Every `github/codeql-action` step is at v4.39.7. A test now requires actions from one repository
+  to share a commit, and Dependabot updates the `codeql-action` and `osv-scanner-action` families
+  in one pull request each.
 - The Trivy image in `container.yml` is pinned to 0.77.0 by digest.
 - `release.yml` sets `package-manager-cache: false`, because `setup-node` turns caching on by
   itself, and the EditorConfig exemption for `package.json` now matches the file (found by
-  super-linter, which now lints every file cleanly).
+  super-linter).
 
 ### Fixed
 
@@ -80,12 +84,9 @@ All notable changes to this project are recorded here, in the
   stops njsscan's `node_secret` rule from failing the njsscan workflow.
 - A root `.njsscan` makes njsscan skip the test directory, where its rules timed out on different
   files on every run and made the scan exit 1 with no findings.
-- The base image digest is now Node 26.14.0, which has 25 fixable HIGH findings in Trivy against
-  32 in the previous digest.
-- The image no longer contains npm or npx (the final stage removes them), which removes the 20
-  fixable HIGH findings in npm's bundled `tar`. Five in Debian packages remained.
-- The base image digest is now Node 26.15.1 (Debian 13.8), for which a local Trivy 0.77.0 scan
-  reports no fixable HIGH or CRITICAL finding, which clears the five Debian findings.
+- The base image digest is now Node 26.15.1 (Debian 13.8), and the image no longer contains npm
+  or npx (the final stage removes them, along with the findings in npm's bundled `tar`). A local
+  Trivy 0.77.0 scan reports no fixable HIGH or CRITICAL finding.
 - The issue summary workflow runs only for the owner, members, and collaborators, so an outside
   reporter cannot steer the model that holds `issues: write`.
 

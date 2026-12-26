@@ -17,8 +17,13 @@ into a repeatable process. Covers the npm workspace as a whole - there is only o
 1. **Check Dependabot first**: Dependabot already opens weekly PRs for npm packages and GitHub
    Actions (with a 7-day cooldown matching `min-release-age`). Look at the open Dependabot PRs
    before bumping by hand so the same update is not made twice. This skill does not touch
-   `.github/workflows/` action pins; Dependabot owns those.
-2. **Check for updates**: Run `npm outdated` from the repository root.
+   `.github/workflows/` action pins; Dependabot owns those. Do check that every
+   `github/codeql-action` step is at one version (`git grep 'github/codeql-action'
+   .github/workflows`).
+2. **Check for updates**: Run `npm outdated` from the repository root. It misses three pins, so
+   check them too: `packageManager` in `package.json` (`npm view npm time`), the `node:26-slim`
+   digest in the `Dockerfile` (`docker buildx imagetools inspect node:26-slim`), and the Trivy
+   image in `container.yml` (see `plan-todo.md`, "Standing maintenance").
 3. **User review**: Present the outdated packages (current, wanted, latest) to the user.
 4. **Selection**: Ask the user which packages to update and which to skip. Do not upgrade major
    versions without explicit confirmation, since a major bump can break the Express 5 /

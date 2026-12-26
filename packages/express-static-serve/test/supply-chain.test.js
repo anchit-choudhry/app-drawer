@@ -192,6 +192,23 @@ function unpinnedImages(scriptLines) {
     .map((match) => match[0]);
 }
 
+// Actions from one repository, such as the codeql-action steps, are released together and some
+// refuse to run at different versions. `workflows` is a list of { file, text }. Returns each
+// "owner/repo" that is pinned to more than one commit, so [] means all is well.
+function splitActionPins(workflows) {
+  // One match per pinned `uses:`. match[1] is the action, such as "github/codeql-action/init",
+  // and match[2] is its commit SHA. Local "./" references carry no SHA, so they never match.
+  const pins = workflows.flatMap(({ text }) => [
+    ...text.matchAll(/^\s*(?:-\s*)?uses:\s*["']?([^"'\s#@]+)@([0-9a-f]{40})/gm),
+  ]);
+  const shasByRepo = new Map();
+  for (const [, action, sha] of pins) {
+    const repo = action.split("/", 2).join("/");
+    shasByRepo.set(repo, (shasByRepo.get(repo) ?? new Set()).add(sha));
+  }
+  return [...shasByRepo].filter(([, shas]) => shas.size > 1).map(([repo]) => repo);
+}
+
 describe("GitHub workflows", () => {
   const workflowDir = path.join(repoRoot, ".github", "workflows");
   const workflows = fs
@@ -294,6 +311,22 @@ describe("GitHub workflows", () => {
       "docker inspect --format '{{.State.Health.Status}}' app",
     ];
     assert.deepEqual(unpinnedImages(lines), []);
+  });
+
+  // CodeQL stops with an error when `init` and `analyze` run different versions, and the SHA pin
+  // check above passes either way.
+  test("every action from one repository is pinned to the same commit SHA", () => {
+    assert.deepEqual(splitActionPins(workflows), []);
+  });
+
+  test("the split pin check flags two commits of one action and accepts one", () => {
+    const step = (action, sha) => `      - uses: ${action}@${sha.repeat(40)} # v1`;
+    const files = (first, second) => [
+      { file: "a.yml", text: step("github/codeql-action/init", first) },
+      { file: "b.yml", text: step("github/codeql-action/upload-sarif", second) },
+    ];
+    assert.deepEqual(splitActionPins(files("a", "b")), ["github/codeql-action"]);
+    assert.deepEqual(splitActionPins(files("a", "a")), []);
   });
 
   test("Dependabot keeps both npm packages and GitHub Actions up to date", () => {

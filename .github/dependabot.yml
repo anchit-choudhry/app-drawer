@@ -32,3 +32,12 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+    # Actions from one repository must stay on one commit (supply-chain.test.js), and CodeQL stops
+    # with an error when `init` and `analyze` differ, so each family moves in one pull request.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
+      osv-scanner-action:
+        patterns:
+          - "google/osv-scanner-action*"

@@ -284,6 +284,10 @@ Tests and checks:
   hand, because Dependabot does not see it. The long pinned lines exceed 100 characters, which the
   YAML linter only warns about. Dependabot waits 7 days (`cooldown`) before proposing a version,
   matching `min-release-age`, and groups npm minor and patch bumps into one pull request.
+  Actions from one repository must be pinned to one commit (CodeQL stops with an error when
+  `init` and `analyze` differ), and `test/supply-chain.test.js` enforces it. Dependabot groups
+  `github/codeql-action` and `google/osv-scanner-action` for that reason; a new action used
+  through more than one path needs a group too.
   `summary.yml` sends issue text to a model while holding `issues: write`, so its job runs only
   when `author_association` is `OWNER`, `MEMBER`, or `COLLABORATOR`.
   `test/supply-chain.test.js` enforces the pinning, the permissions, the timeouts, the checkout
