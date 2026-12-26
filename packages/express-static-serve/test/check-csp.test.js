@@ -171,6 +171,60 @@ describe("findingsFor", () => {
   test("markup inside a comment that is closed later is still ignored", () => {
     assert.deepEqual(findingsFor('<!-- <script src="https://evil/x.js"></script> -->'), []);
   });
+
+  // "<!--" opens a comment only where markup is expected. Inside script or style text, or inside
+  // an attribute value, a browser reads it as plain characters, so what follows it is live.
+  for (const [name, before] of [
+    ["a data script", '<script type="application/json">{"a":"<!--"}</script>'],
+    ["a style element", "<style>/* <!-- */</style>"],
+    ["an attribute value", '<div title="<!--">x</div>'],
+  ]) {
+    test(`"<!--" inside ${name} does not hide the markup after it`, () => {
+      const html = `${before}\n<img src="x.png" onerror="alert(1)">\n<!-- footer -->`;
+      assert.deepEqual(findingsFor(html), [
+        "2: onerror handler on <img> (blocked by script-src-attr)",
+      ]);
+    });
+  }
+
+  test("a comment that holds an unclosed quote is still skipped whole", () => {
+    assert.deepEqual(findingsFor('<!-- <a href="x -->\n<p>ok</p>'), []);
+  });
+
+  // Inside a tag a browser ends the tag at the first ">", so a quote there must not pair with one
+  // in the text further down and swallow everything between them.
+  for (const quote of ["'", '"']) {
+    test(`a ${quote} in a comment inside a tag does not hide the markup after it`, () => {
+      const html = `<div <!-- don${quote}t -->>\n<script>alert(1)</script>\n<p>can${quote}t</p>`;
+      assert.deepEqual(findingsFor(html), ["2: inline <script> (blocked by script-src)"]);
+    });
+  }
+
+  for (const [name, html, what] of [
+    [
+      "a video poster",
+      '<video poster="https://cdn.example/p.png"></video>',
+      '<video poster="https://cdn.example/p.png">',
+    ],
+    [
+      "a picture source srcset",
+      '<picture><source srcset="https://cdn.example/a.png 2x"></picture>',
+      '<source srcset="https://cdn.example/a.png">',
+    ],
+    [
+      "an image input",
+      '<input type="image" src="https://cdn.example/b.png">',
+      '<input src="https://cdn.example/b.png">',
+    ],
+  ]) {
+    test(`${name} is checked under img-src`, () => {
+      assert.deepEqual(findingsFor(html), [`1: ${what} (blocked by img-src)`]);
+    });
+  }
+
+  test("an input that is not an image may keep any src, which the browser ignores", () => {
+    assert.deepEqual(findingsFor('<input type="text" src="https://cdn.example/b.png">'), []);
+  });
 });
 
 describe("checkCsp", () => {

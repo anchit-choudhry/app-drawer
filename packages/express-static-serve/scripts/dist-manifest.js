@@ -48,7 +48,10 @@ function readManifest(dir) {
 function writeManifest(dir, files) {
   const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
   const manifest = { version: MANIFEST_VERSION, policy: policyFingerprint(), files: sorted };
-  fs.writeFileSync(path.join(dir, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`);
+  const file = path.join(dir, MANIFEST_NAME);
+  // Removed first: if the name is a symlink, writing would follow it to its target.
+  fs.rmSync(file, { force: true });
+  fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }
 

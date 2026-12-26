@@ -50,6 +50,30 @@ function decodePath(rawPath) {
   }
 }
 
+// express-static-gzip lists every compressed variant when it is created, and throws on an entry
+// it cannot stat, such as a link to nothing. That would crash-loop every PM2 worker over one bad
+// file, so the plain files are served instead.
+function staticFiles(distDir, { reportProblems }) {
+  try {
+    return expressStaticGzip(distDir, {
+      enableBrotli: true,
+      customCompressions: [
+        { encodingName: "zstd", fileExtension: "zst" },
+        { encodingName: "deflate", fileExtension: "zz" },
+      ],
+      serveStatic: {
+        setHeaders: setCacheControl,
+      },
+      orderPreference: compressionOrder,
+    });
+  } catch (error) {
+    if (reportProblems) {
+      console.warn(`dist/ cannot be indexed, so compressed variants are off: ${error.message}`);
+    }
+    return express.static(distDir, { setHeaders: setCacheControl });
+  }
+}
+
 function errorHandler(err, req, res, next) {
   console.error(err);
   if (res.headersSent) {
@@ -107,16 +131,8 @@ function createApp(options = {}) {
     })
   );
 
-  const compressedStatic = expressStaticGzip(distDir, {
-    enableBrotli: true,
-    customCompressions: [
-      { encodingName: "zstd", fileExtension: "zst" },
-      { encodingName: "deflate", fileExtension: "zz" },
-    ],
-    serveStatic: {
-      setHeaders: setCacheControl,
-    },
-    orderPreference: compressionOrder,
+  const compressedStatic = staticFiles(distDir, {
+    reportProblems: options.reportProblems !== false,
   });
   app.use("/", (req, res, next) => {
     const decoded = decodePath(req.path);
@@ -191,6 +207,13 @@ function applyTimeouts(server, { keepAliveTimeoutMs, headersTimeoutMs }) {
 }
 
 function createShutdown(app, server, config) {
+  // During the grace period requests are still answered, but each answer closes its connection,
+  // so a load balancer does not go on reusing one that is about to end.
+  server.prependListener("request", (req, res) => {
+    if (app.get("draining")) {
+      res.setHeader("Connection", "close");
+    }
+  });
   return function shutdown(signal) {
     if (app.get("draining")) {
       return;
@@ -222,8 +245,10 @@ function start(options = {}) {
   const env = options.env ?? process.env;
   const distDir = options.distDir ?? DEFAULT_DIST_DIR;
   const config = loadConfig(env);
-  const app = createApp({ distDir, config, verboseErrors: env.NODE_ENV === "development" });
-  if (isFirstWorker(env)) {
+  const reportProblems = isFirstWorker(env);
+  const verboseErrors = env.NODE_ENV === "development";
+  const app = createApp({ distDir, config, verboseErrors, reportProblems });
+  if (reportProblems) {
     reportDistStatus(distDir, config);
   }
   const server = app.listen(config.port, (error) => {

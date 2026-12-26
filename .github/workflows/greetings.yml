@@ -16,10 +16,10 @@ jobs:
     steps:
       - uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          issue-message: >-
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          issue_message: >-
             Thanks for opening your first issue. Please include your Node.js version, the steps
             to reproduce, and any relevant server logs. Never paste secrets.
-          pr-message: >-
+          pr_message: >-
             Thanks for your first pull request. Please confirm that `npm test` passes and
             describe what the change does and why.

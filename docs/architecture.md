@@ -50,8 +50,9 @@ flowchart LR
   start --> log[Log: Serving dist build id]
 ```
 
-`prepare-dist` runs the three middle steps and runs the checks even if `precompress` fails. Any
-finding fails the command. The server never runs the build.
+`prepare-dist` runs the three middle steps. It stops if `precompress` fails, and otherwise runs
+both checks even if `verify-dist` fails. Any finding fails the command. The server never runs the
+build.
 
 ## Modules
 
@@ -68,6 +69,9 @@ finding fails the command. The server never runs the build.
 | `scripts/verify-dist.js` | Checks layout, variants, symlinks, dot entries, manifest |
 | `scripts/check-csp.js` | Regex lint of the HTML against `CSP_DIRECTIVES` |
 | `scripts/prepare-dist.js` | Runs the three scripts above in order |
+| `scripts/dist-manifest.js` | Reads and writes the manifest, and gives the build id |
+| `scripts/dist-common.js` | Scans `dist/`, reads variants back, and reports check results |
+| `scripts/compression-policy.js` | What gets compressed, and how hard |
 | `views/` | The 404, 405, and 500 pages |
 
 ## See also

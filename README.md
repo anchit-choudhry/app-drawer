@@ -67,7 +67,10 @@ a stale answer. It does not check that `dist/` exists. While the server shuts do
 `503` with `{ "status": "DRAINING" }`. Behind a load balancer, set `SHUTDOWN_GRACE_MS` so the
 server keeps accepting requests for that long first and the balancer can notice the 503 before the
 socket closes; keep it below the platform's stop timeout (at most 9000, because the forced exit
-comes 10 seconds after the signal).
+comes 10 seconds after the signal). Each answer sent in that time carries `Connection: close`, so
+the balancer does not go on reusing a connection that is about to end.
+
+Only GET and HEAD are served. Any other method answers 405 with `Allow: GET, HEAD`.
 
 ### Running under PM2
 
@@ -86,7 +89,7 @@ To change it, reload from the ecosystem file, which PM2 reads again:
 
 ```bash
 TRUST_PROXY=1 npx --no-install pm2 reload \
-  packages/express-static-serve/ecosystem.config.js --update-env
+  packages/express-static-serve/ecosystem.config.js
 ```
 
 The file validates every variable with the same parser as the server and forwards all of them to
@@ -206,10 +209,10 @@ feature list live there, and `check-csp` reads the same directives), then run th
 To deliver a new build:
 
 1. Replace the contents of `dist/` in one step rather than editing it in place.
-2. Run `npm run prepare-dist --workspace=express-static-serve`. It runs three steps and runs the
-   last two even if the first fails: `precompress` writes the compressed variants and the
-   manifest, `verify-dist` checks the layout, variants, and manifest, and `check-csp` lints the
-   HTML against the CSP.
+2. Run `npm run prepare-dist --workspace=express-static-serve`. It runs `precompress`, which
+   writes the compressed variants and the manifest, and stops there if that fails. Otherwise it
+   runs both checks, even if the first fails: `verify-dist` checks the layout, variants, and
+   manifest, and `check-csp` lints the HTML against the CSP.
 3. Restart the workers by reloading from the ecosystem file (see "Running under PM2"). The server
    lists the compressed variants once at startup, so added, removed, or renamed variants are only
    picked up after a restart. Set `VERIFY_DIST_ON_START=true` to re-run both checks at each boot;

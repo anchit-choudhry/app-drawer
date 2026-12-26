@@ -15,7 +15,8 @@ guidance for every agent lives in `AGENTS.md`, which is imported here.
   `.claude/lib/hook-input.sh` and refer to `.claude/hooks/` as the source of truth for security
   invariants.
 - **Protected files:** adhere to the protection logic in `.claude/hooks/block-hook-edit.sh`, which
-  blocks Edit/Write on `.claude/settings.json`, `.gemini/settings.json`, and `hooks/*.sh`.
+  blocks Edit/Write on `.claude/settings.json`, `.claude/settings.local.json`, everything under
+  `.claude/hooks/` and `.claude/lib/`, and the `.gemini` equivalents.
 - **Skills, agents, rules:** skills `dependency-update`, `owasp-security-audit`, and
   `web-security-audit`; agent `express-security-reviewer` (run it after editing `server.js`, and
   tell it which changes are deliberate); `.claude/rules/markdown.md` is the Markdown style rule,

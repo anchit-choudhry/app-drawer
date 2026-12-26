@@ -23,7 +23,7 @@ into a repeatable process. Covers the npm workspace as a whole - there is only o
 2. **Check for updates**: Run `npm outdated` from the repository root. It misses three pins, so
    check them too: `packageManager` in `package.json` (`npm view npm time`), the `node:26-slim`
    digest in the `Dockerfile` (`docker buildx imagetools inspect node:26-slim`), and the Trivy
-   image in `container.yml` (see `plan-todo.md`, "Standing maintenance").
+   image in `container.yml` (see `docs/runbook.md`, "Maintain the pins Dependabot does not see").
 3. **User review**: Present the outdated packages (current, wanted, latest) to the user.
 4. **Selection**: Ask the user which packages to update and which to skip. Do not upgrade major
    versions without explicit confirmation, since a major bump can break the Express 5 /

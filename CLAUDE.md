@@ -18,16 +18,18 @@ repository. The shared guidance for every agent lives in `AGENTS.md`, which is i
   `.claude/settings.json` (the `fewer-permission-prompts` skill finds them). That file is
   protected, so give the user the exact lines to add. Never allowlist an interpreter, a shell, or a
   task-runner wildcard.
-- **Hook input:** hooks read the PreToolUse JSON from stdin through `.claude/lib/hook-input.sh`
-  (`HOOK_COMMAND`, `HOOK_FILE_PATH`). Never read `CLAUDE_TOOL_INPUT`: Claude Code does not set it,
-  so a hook that does is a silent no-op. Block messages go to stderr with exit 2. Test a hook by
-  piping JSON into it. The three Bash guards parse the command in `.claude/lib/command_guard.py`:
+- **Hook input:** hooks read the hook JSON from stdin, never from `CLAUDE_TOOL_INPUT`: Claude
+  Code does not set it, so a hook that relies on it is a silent no-op. The git, `rm`,
+  protected-file, `.env`, and core-file hooks use `.claude/lib/hook-input.sh` (`HOOK_COMMAND`,
+  `HOOK_FILE_PATH`); the others parse the JSON with `jq`. Block messages go to stderr with
+  exit 2. Test a hook by piping JSON into it. The three Bash guards parse the command in `.claude/lib/command_guard.py`:
   it reads `;`, `&&`, `|`, `bash -c`, `eval`, `$(...)`, backticks, wrappers such as `sudo` and
   `env`, git's global options, and a `cd` earlier in the same command. Text inside quotes is not
   a command, but unquoted words are, so `echo git commit` is still blocked. It is a guardrail, not
   a sandbox: a command assembled at run time (base64, a variable that holds a command) cannot be
-  read, and the permission prompt stays the control for those. A hook that cannot read its input
-  (no `python3`, a payload that is not JSON) blocks instead of passing. Claude never sees stdout
+  read, and the permission prompt stays the control for those. A guard hook that cannot read its
+  input (no `python3` or `jq`, a payload that is not JSON) blocks instead of passing, except
+  `block-tmp-writes.sh`, which passes. Claude never sees stdout
   or stderr from a PreToolUse hook that exits 0, so a reminder (`warn-core-files.sh`) is printed
   as JSON with `hookSpecificOutput.additionalContext` instead.
 - **Protected files:** `block-hook-edit.sh` blocks Edit/Write on `.claude/settings.json`,
@@ -47,7 +49,7 @@ repository. The shared guidance for every agent lives in `AGENTS.md`, which is i
   `git status` and `git log -3` before repeating a "committed" or "uncommitted" claim.
 - **Personal sound hook:** `.claude/hooks/notification-alert.sh` plays a macOS sound on
   notifications. It is git-ignored and registered in the git-ignored `.claude/settings.local.json`,
-  not in the shared `settings.json`; the same script step creates that registration.
+  not in the shared `settings.json`.
 - **Skills, agents, rules:** skills `dependency-update`, `owasp-security-audit`, and
   `web-security-audit`; agent `express-security-reviewer` (run it after editing `server.js`, and
   tell it which changes are deliberate); `.claude/rules/markdown.md` is the Markdown style rule,

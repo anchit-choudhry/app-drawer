@@ -54,12 +54,30 @@ Read it with `npm run logs:express-static-serve` (PM2 instance 0 logs it once). 
 the build that should be live. A `dist/` without a manifest logs that it has none and that files
 are served uncompressed.
 
+## Release
+
+1. Set the same version in both `package.json` files.
+2. Move the "Unreleased" notes in [the changelog](../CHANGELOG.md) under that version.
+3. Push a `v<version>` tag on a commit that is on `main`. `release.yml` creates the release with
+   its SBOM.
+
+## Maintain the pins Dependabot does not see
+
+Take only releases at least 7 days old, as `.npmrc` and Dependabot do.
+
+- **Trivy image** in `container.yml`: check with
+  `docker buildx imagetools inspect aquasec/trivy:<tag>` and pin the index digest it prints.
+- **npm** in `packageManager`: check with `npm view npm time`. Stay on the major that the Node
+  release in `.nvmrc` bundles.
+
 ## Symptoms
 
 | Symptom | Likely cause and fix |
 | --- | --- |
 | Every path except `GET /` answers 404 | `dist/` is missing or empty; check the startup warning |
 | Files are served uncompressed | No manifest, or files added after `prepare-dist`; run it again |
+| Small files or images are not compressed | By design: under 1024 bytes, or already compressed |
+| "compressed variants are off" at start | `dist/` holds an entry that cannot be read; fix, reload |
 | "Refused to..." in the browser console | The CSP blocked something; run `check-csp` on `dist/` |
 | `GET /` answers 503 `DRAINING` | The server is shutting down; see `SHUTDOWN_GRACE_MS` |
 | The server exits at start with "Invalid" | A bad variable; the message names it and the accepted values |

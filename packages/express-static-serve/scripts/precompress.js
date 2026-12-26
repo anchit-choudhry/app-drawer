@@ -1,7 +1,13 @@
 const fs = require("fs");
 const zlib = require("zlib");
 const { shouldCompress, LEVELS } = require("./compression-policy");
-const { scanDist, isVariant, resolveDistDir, VARIANT_EXTENSIONS } = require("./dist-common");
+const {
+  scanDist,
+  isVariant,
+  resolveDistDir,
+  VARIANT_EXTENSIONS,
+  DECODERS,
+} = require("./dist-common");
 const {
   sha256,
   toKey,
@@ -35,11 +41,23 @@ function loadPrevious(dir) {
   }
 }
 
-// True when the variants on disk are exactly the ones the entry lists.
-function variantsMatch(file, entry) {
-  return VARIANT_EXTENSIONS.every(
-    (extension) => fs.existsSync(`${file}.${extension}`) === entry.variants.includes(extension)
-  );
+function decodesTo(variant, extension, content) {
+  try {
+    return DECODERS[extension](fs.readFileSync(variant)).equals(content);
+  } catch {
+    return false;
+  }
+}
+
+// True when the variants on disk are exactly the ones the entry lists, and each still holds the
+// file's content. verify-dist reports any other state, so precompress has to repair it.
+function variantsMatch(file, entry, content) {
+  return VARIANT_EXTENSIONS.every((extension) => {
+    const variant = `${file}.${extension}`;
+    return entry.variants.includes(extension)
+      ? decodesTo(variant, extension, content)
+      : !fs.existsSync(variant);
+  });
 }
 
 function precompress(dir) {
@@ -59,7 +77,7 @@ function precompress(dir) {
     const hash = sha256(content);
     const known = previous?.files[key];
     // Same content, same policy, same variants: the work is already done.
-    if (known && known.sha256 === hash && variantsMatch(file, known)) {
+    if (known && known.sha256 === hash && variantsMatch(file, known, content)) {
       entries[key] = known;
       summary.unchanged += 1;
       continue;

@@ -202,6 +202,27 @@ describe("listening", () => {
   });
 });
 
+describe("a dist/ that cannot be indexed for compressed variants", () => {
+  // express-static-gzip stats every entry at startup and throws on a link to nothing, which
+  // under PM2 was a crash loop.
+  test("a dangling symlink does not stop the server: files are served uncompressed", async () => {
+    await withPreparedDist({ "index.html": page }, async (distDir) => {
+      fs.symlinkSync(path.join(distDir, "no-such-file"), path.join(distDir, "gone.js"));
+      const server = await startServer({ distDir });
+      try {
+        const res = await httpGet(server.port, "/index.html", { "Accept-Encoding": "br" });
+        assert.equal(res.status, 200);
+        assert.equal(res.headers["content-encoding"], undefined);
+        assert.equal(res.headers["cache-control"], "no-cache");
+        assert.equal(res.body, page);
+        assert.match(server.stderr, /compressed variants are off/);
+      } finally {
+        await server.stop();
+      }
+    });
+  });
+});
+
 describe("access log options reach the running server", () => {
   test("LOG_FORMAT=json writes one JSON object per request", async () => {
     const server = await startServer({ env: { LOG_FORMAT: "json" } });
@@ -260,6 +281,31 @@ describe("shutdown", () => {
       assert.equal(result.code, 0);
       assert.ok(Date.now() - signalled >= 1400, "the server must wait out the grace period");
     } finally {
+      server.child.kill("SIGKILL");
+    }
+  });
+
+  // A load balancer must not go on reusing a connection to a server that is about to close.
+  test("a response sent during the grace period closes its connection", async () => {
+    const agent = new http.Agent({ keepAlive: true });
+    const server = await startServer({ env: { SHUTDOWN_GRACE_MS: "1500" } });
+    const connectionHeader = () =>
+      new Promise((resolve, reject) => {
+        const request = { host: "127.0.0.1", port: server.port, path: "/", agent };
+        http
+          .get(request, (res) => {
+            res.resume();
+            res.on("end", () => resolve(res.headers.connection));
+          })
+          .on("error", reject);
+      });
+    try {
+      assert.equal(await connectionHeader(), "keep-alive");
+      server.child.kill("SIGTERM");
+      await waitForOutput(server, /Received SIGTERM/, "the shutdown line");
+      assert.equal(await connectionHeader(), "close");
+    } finally {
+      agent.destroy();
       server.child.kill("SIGKILL");
     }
   });

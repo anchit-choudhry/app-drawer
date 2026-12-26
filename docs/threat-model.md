@@ -34,12 +34,12 @@ control answers. Each row names the test that fails if the control is removed.
 | 8 | Cached errors and stale content | `no-store` on health and errors; `immutable` only for hex-hashed names | `error-handler.test.js`, "an error page is never cached"; `cache-policy.test.js` |
 | 9 | Partial, stale, or changed deploy | Manifest and `verify-dist` | `dist-manifest.test.js`; `verify-dist.test.js` |
 | 10 | Pages that break under the CSP | `check-csp` inside `prepare-dist` | `check-csp.test.js`; `prepare-dist.test.js` |
-| 11 | Prototype pollution | `--disable-proto=delete` under PM2 and in the image | `ecosystem.test.js`; `runtime-hardening.test.js` |
+| 11 | Prototype pollution | `--disable-proto=delete` under PM2 and in the image | `ecosystem.test.js`; `runtime-hardening.test.js`; `container-image.test.js` |
 | 12 | Slow or abusive clients | Node timeouts, configurable; no bodies parsed | `config.test.js`, "timeouts"; `startup.test.js` |
 | 13 | Bad configuration | Strict parsing; nothing falls back silently | `config.test.js`, "flags and choices" |
 | 14 | Compromised dependency or action | No install scripts, release age, lockfile integrity, signatures, SHA and digest pins | `supply-chain.test.js`, "npm configuration" and "lockfile supply chain" |
 | 15 | Script injection in workflows | No `${{ }}` expression inside a `run:` script | `supply-chain.test.js` |
-| 16 | Container escape surface | Non-root user, read-only file system, no capabilities | `container-image.test.js`, "runs as a non-root numeric user in production mode" |
+| 16 | Container escape surface | Non-root user, read-only file system, no capabilities | `container-image.test.js`, "runs as a non-root numeric user in production mode"; the `container.yml` run for the other two |
 | 17 | Forged log lines | The JSON format escapes its values | `access-log.test.js`, "json format and control characters" |
 
 Limits worth knowing:
@@ -51,8 +51,9 @@ Limits worth knowing:
 - **Slow clients (row 12):** there is no rate limiting. That belongs to the proxy or CDN.
 - **Client address (row 4):** with `TRUST_PROXY` above the real hop count, a visitor can choose the
   logged address.
-- **Client errors in the log:** a malformed URL answers 400 from `express-static-gzip`, and the
-  server logs the full stack of client 4xx errors.
+- **Client errors in the log:** a malformed URL answers 400 from `express-static-gzip` without
+  reaching the error handler, so only the access log records it. A client error that does reach
+  the handler, such as a 416, is logged with its full stack.
 
 ## Out of scope
 

@@ -142,8 +142,41 @@ describe("resolveDistDir", () => {
     assert.equal(resolveDistDir(undefined), path.resolve(expected));
   });
 
-  test("resolves a given directory to an absolute path", () => {
-    assert.equal(resolveDistDir("some/dir"), path.resolve("some/dir"));
+  const packageRoot = path.join(__dirname, "..");
+  const invokedFrom = path.join(__dirname, ".tmp-invoked-from");
+
+  test("resolves a given directory against the working directory", () => {
+    mock.method(process, "cwd", () => invokedFrom);
+    assert.equal(resolveDistDir("some/dir", {}), path.join(invokedFrom, "some", "dir"));
+  });
+
+  // `npm run <script> --workspace=...` moves into the package before it runs the script, and
+  // leaves the directory the person typed the command in as INIT_CWD.
+  test("under npm, resolves against the directory the command was typed in", () => {
+    mock.method(process, "cwd", () => packageRoot);
+    const env = { INIT_CWD: invokedFrom, npm_package_json: path.join(packageRoot, "package.json") };
+    assert.equal(resolveDistDir("some/dir", env), path.join(invokedFrom, "some", "dir"));
+    assert.equal(resolveDistDir(undefined, env), path.join(packageRoot, "dist"));
+  });
+
+  // A shell or editor started by another npm run keeps that run's INIT_CWD. precompress writes
+  // and deletes files, so it must not follow a leftover into some other directory.
+  test("ignores an INIT_CWD left over from another package's npm run", () => {
+    mock.method(process, "cwd", () => packageRoot);
+    const other = path.join(packageRoot, "..", "other", "package.json");
+    for (const env of [
+      { INIT_CWD: invokedFrom },
+      { INIT_CWD: invokedFrom, npm_package_json: other },
+    ]) {
+      assert.equal(resolveDistDir("some/dir", env), path.join(packageRoot, "some", "dir"));
+    }
+  });
+
+  test("ignores an INIT_CWD inherited by a process that runs somewhere else", () => {
+    const elsewhere = path.join(__dirname, ".tmp-elsewhere");
+    mock.method(process, "cwd", () => elsewhere);
+    const env = { INIT_CWD: invokedFrom };
+    assert.equal(resolveDistDir("some/dir", env), path.join(elsewhere, "some", "dir"));
   });
 });
 

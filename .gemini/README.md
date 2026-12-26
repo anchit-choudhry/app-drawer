@@ -34,6 +34,14 @@ from the repo, they represent core safety invariants for this project.
   libraries (`.claude/lib/`), so guardrails cannot be weakened by the agent.
 - [hook-input.sh][hook-input]: Shared helper that parses the hook JSON payload from stdin for the
   hooks above. A guard hook blocks when it cannot read the payload.
+- [block-pm2-update-env.sh][pm2-env]: Blocks reloading PM2 with the shell environment.
+- [block-system-python.sh][system-python]: Blocks a bare system Python command.
+- [block-scratch-outside-repo.sh][scratch]: Blocks scratch files outside the repository.
+- [block-tmp-writes.sh][tmp-writes]: Blocks writes to temporary directories.
+- [block-test-gotchas.sh][test-gotchas]: Blocks stray files under `test/` and fixed ports.
+- [block-typography-dashes.sh][dashes]: Blocks new en dashes and em dashes.
+- [remind-mirror-docs.sh][mirror-docs]: Reminds about mirror files after an edit.
+- [test-after-core-edit.sh][core-tests]: Runs the tests after an edit to the server code.
 - `command_guard.py` (next to `hook-input.sh`): the command parser the three Bash guards share. It
   reads separators, `bash -c`, `eval`, `$(...)`, wrappers, and a `cd` earlier in the command.
 
@@ -48,3 +56,11 @@ Foundational guidance for all AI agents is maintained in the root [GEMINI.md](..
 [git-commit]: ../.claude/hooks/block-git-commit.sh
 [hook-edit]: ../.claude/hooks/block-hook-edit.sh
 [hook-input]: ../.claude/lib/hook-input.sh
+[pm2-env]: ../.claude/hooks/block-pm2-update-env.sh
+[system-python]: ../.claude/hooks/block-system-python.sh
+[scratch]: ../.claude/hooks/block-scratch-outside-repo.sh
+[tmp-writes]: ../.claude/hooks/block-tmp-writes.sh
+[test-gotchas]: ../.claude/hooks/block-test-gotchas.sh
+[dashes]: ../.claude/hooks/block-typography-dashes.sh
+[mirror-docs]: ../.claude/hooks/remind-mirror-docs.sh
+[core-tests]: ../.claude/hooks/test-after-core-edit.sh

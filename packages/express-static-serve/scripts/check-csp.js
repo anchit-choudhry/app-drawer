@@ -5,11 +5,15 @@ const { CSP_DIRECTIVES } = require("../lib/security-headers");
 const { listFiles, resolveDistDir, reportVerification } = require("./dist-common");
 
 const HTML_FILE = /\.html?$/i;
-const TAG_OPEN = /<[a-zA-Z]/g;
+// Where the next comment or start tag may begin.
+const MARKUP_OPEN = /<(?:!--|[a-zA-Z])/g;
 // A start tag: its name, then attributes in which a quoted value may hold ">". The lookahead
 // after the name allows only one way to split name from attributes, which keeps a tag that never
-// closes from being retried at every length of its name.
-const TAG_SOURCE = "<([a-zA-Z][^\\s/>]*)(?=[\\s/>])((?:\"[^\"]*\"|'[^']*'|[^'\">])*)>";
+// closes from being retried at every length of its name. A "<!--" inside a tag is read up to the
+// tag's ">" without opening a quoted value, as a browser does, so a quote in it cannot pair with
+// one further down the page.
+const TAG_SOURCE =
+  "<([a-zA-Z][^\\s/>]*)(?=[\\s/>])((?:\"[^\"]*\"|'[^']*'|<!--[^>]*(?=>)|<(?!!--)|[^'\"><])*)>";
 const UNPARSED_TAG = "start tag could not be parsed, the rest of the page was not checked";
 // What ends a comment: "-->", or "--!>", which a browser accepts too.
 const COMMENT_END = /--!?>/g;
@@ -36,6 +40,7 @@ const URL_RULES = [
   ["frame", "src", "frame-src"],
   ["audio", "src", "media-src"],
   ["video", "src", "media-src"],
+  ["video", "poster", "img-src"],
   ["source", "src", "media-src"],
   ["track", "src", "media-src"],
   ["object", "data", "object-src"],
@@ -79,50 +84,42 @@ function commentEnd(html, open) {
   return found === null ? -1 : found.index + found[0].length;
 }
 
-// Blanks every comment, not removes it, so that line numbers stay right. This is linear: a "<!--"
-// with no ending after it is left as it is, and then no later one can be closed either.
-function blankComments(html) {
-  const parts = [];
-  let from = 0;
-  for (;;) {
-    const open = html.indexOf("<!--", from);
-    const end = open === -1 ? -1 : commentEnd(html, open);
-    if (end === -1) {
-      break;
-    }
-    parts.push(html.slice(from, open), html.slice(open, end).replace(/[^\n]/g, " "));
-    from = end;
-  }
-  parts.push(html.slice(from));
-  return parts.join("");
-}
-
 // Yields every start tag with its attributes and line number. For script and style it also
 // yields the text inside, and skips over it so that markup inside code is not read as tags.
 // A start tag this scanner cannot parse (no closing ">", or a quote that never closes, which
 // includes an apostrophe inside an unquoted value that a browser would accept) ends the scan with
 // `{ unterminated: true, line }`, and the caller reports it. Trying every later "<" again would
 // make the cost grow with the square of the page.
+// A comment is skipped only where this scan meets it, because "<!--" inside a script, a style, or
+// an attribute value is plain text to a browser, and what follows it there is live markup.
 function* startTags(html) {
-  const text = blankComments(html);
-  const opening = new RegExp(TAG_OPEN);
+  const opening = new RegExp(MARKUP_OPEN);
   const tag = new RegExp(TAG_SOURCE, "y");
   let from = 0;
   let line = 1;
   // Each line break is found once, so counting lines never rescans the text before a tag.
-  let nextBreak = text.indexOf("\n");
+  let nextBreak = html.indexOf("\n");
+  // A "<!--" with no ending after it is left as text, and then no later one can be closed either.
+  // Remembering that keeps the scan linear.
+  let commentsClose = true;
   for (;;) {
     opening.lastIndex = from;
-    const found = opening.exec(text);
+    const found = opening.exec(html);
     if (found === null) {
       return;
     }
+    if (found[0] === "<!--") {
+      const end = commentsClose ? commentEnd(html, found.index) : -1;
+      commentsClose = end !== -1;
+      from = commentsClose ? end : found.index + found[0].length;
+      continue;
+    }
     while (nextBreak !== -1 && nextBreak < found.index) {
       line += 1;
-      nextBreak = text.indexOf("\n", nextBreak + 1);
+      nextBreak = html.indexOf("\n", nextBreak + 1);
     }
     tag.lastIndex = found.index;
-    const match = tag.exec(text);
+    const match = tag.exec(html);
     if (match === null) {
       yield { unterminated: true, line };
       return;
@@ -133,8 +130,8 @@ function* startTags(html) {
     if (name === "script" || name === "style") {
       const closing = new RegExp(`</${name}\\s*>`, "gi");
       closing.lastIndex = from;
-      const end = closing.exec(text);
-      content = text.slice(from, end === null ? text.length : end.index);
+      const end = closing.exec(html);
+      content = html.slice(from, end === null ? html.length : end.index);
       from += content.length;
     }
     yield { name, attributes: parseAttributes(match[2]), content, line };
@@ -249,16 +246,21 @@ function findingsFor(html, directives = CSP_DIRECTIVES) {
       }
     }
 
-    if (name === "img" && attributes.srcset) {
+    // A source with a srcset sits in a <picture>, so it loads an image, not media.
+    if ((name === "img" || name === "source") && attributes.srcset) {
       for (const candidate of attributes.srcset.split(",")) {
         const url = candidate.trim().split(/\s+/)[0];
         if (url && !urlAllowed(directives, "img-src", url)) {
-          add(line, `<img srcset="${url}">`, "img-src");
+          add(line, `<${name} srcset="${url}">`, "img-src");
         }
       }
     }
 
     const type = (attributes.type ?? "").trim().toLowerCase();
+    const imageButton = name === "input" && type === "image" && attributes.src;
+    if (imageButton && !urlAllowed(directives, "img-src", attributes.src)) {
+      add(line, `<input src="${attributes.src}">`, "img-src");
+    }
     const runs = name === "script" && !("src" in attributes) && !DATA_BLOCK_TYPE.test(type);
     if (runs && content.trim() !== "" && !inlineAllowed(directives, "script-src", content)) {
       add(line, "inline <script>", "script-src");

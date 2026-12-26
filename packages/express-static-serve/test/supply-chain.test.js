@@ -329,6 +329,17 @@ describe("GitHub workflows", () => {
     assert.deepEqual(splitActionPins(files("a", "a")), []);
   });
 
+  // actions/first-interaction renamed its inputs to underscores in v2. An unknown input is only
+  // a warning, and the action then stops because a required message is missing.
+  test("the greeting workflow passes the input names the action declares", () => {
+    const greetings = workflows.find(({ file }) => file === "greetings.yml");
+    assert.ok(greetings, "greetings.yml must exist");
+    for (const input of ["repo_token", "issue_message", "pr_message"]) {
+      assert.match(greetings.text, new RegExp(`^ +${input}:`, "m"));
+    }
+    assert.doesNotMatch(greetings.text, /^ +(repo|issue|pr)-(token|message):/m);
+  });
+
   test("Dependabot keeps both npm packages and GitHub Actions up to date", () => {
     const dependabot = fs.readFileSync(path.join(repoRoot, ".github", "dependabot.yml"), "utf8");
     assert.match(dependabot, /package-ecosystem:\s*["']npm["']/);

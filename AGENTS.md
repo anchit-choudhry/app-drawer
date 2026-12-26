@@ -63,7 +63,9 @@ headers.
   `test/docs-drift.test.js` enforces the README part.
 - **Compression:** `express-static-gzip` matches pre-compressed variants by extension: `.zst`
   (Zstandard), `.br` (Brotli), `.gz` (Gzip), `.zz` (Deflate), in that order of preference.
-  A file with no variant is served as is. A URL whose percent-encoding changes the extension
+  A file with no variant is served as is. `express-static-gzip` indexes `dist/` when it is
+  created and throws on an entry it cannot stat, such as a dangling symlink; the server then
+  logs that compressed variants are off and serves the plain files. A URL whose percent-encoding changes the extension
   (`app.abc123%2Ejs`) is served without a variant, because `express-static-gzip` would otherwise
   send `Content-Type: false` under the file's cache policy; a wrapper around the mount in
   `server.js` drops `Accept-Encoding` for it. The same wrapper marks the 400 that
@@ -100,7 +102,8 @@ headers.
 - **Health check:** `GET /` returns `{ "status": "UP" }` with `Cache-Control: no-store`. While the
   server shuts down it answers `503` with `{ "status": "DRAINING" }`, and `SHUTDOWN_GRACE_MS`
   (default 0, at most 9000) keeps the server accepting requests for that long first, so a load
-  balancer can notice before the socket closes.
+  balancer can notice before the socket closes. Every response sent while draining carries
+  `Connection: close`.
 - **Access log:** `LOG_FORMAT` is `combined` (default) or `json`, one object per line with the
   keys `time`, `remoteAddr`, `method`, `url`, `status`, `bytes`, `responseTimeMs`, `referrer`,
   and `userAgent`. Morgan escapes every string its tokens return, so the JSON format reads the
@@ -174,9 +177,11 @@ headers.
   is a regex lint of the HTML in `dist/` against `CSP_DIRECTIVES`; any finding fails
   `prepare-dist`. It runs in linear time, and a start tag it cannot parse (no closing `>`, or a
   quote that never closes) is a finding of its own, because the scan stops there. `<!-->`,
-  `<!--->`, and `--!>` end a comment, as they do in a browser. `express-static-gzip` lists compressed variants once at startup, so after
-  changing `dist/` run `prepare-dist` and reload the PM2 workers from the ecosystem file. The
-  README section "Providing `dist/`" is the user-facing version.
+  `<!--->`, and `--!>` end a comment, as they do in a browser, and a `<!--` inside a script, a
+  style, or an attribute value does not start one. `express-static-gzip` lists compressed
+  variants once at startup, so after changing `dist/` run `prepare-dist` and reload the PM2
+  workers from the ecosystem file. The README section "Providing `dist/`" is the user-facing
+  version.
 
 ## Commands
 
@@ -193,16 +198,19 @@ Run these from the repository root.
 - `npm run stop:express-static-serve` stops the PM2 app by name.
 - `npm run logs:express-static-serve` shows the PM2 logs.
 
-  All three use `packages/express-static-serve/ecosystem.config.js`.
+  `start` loads `packages/express-static-serve/ecosystem.config.js`; `stop` and `logs` do not
+  read it.
 - `node packages/express-static-serve/server.js` starts one process on `PORT` (default 3000).
   The variables are tabled in the README.
 
 Four scripts operate on a populated `dist/` (default `packages/express-static-serve/dist`, or pass
-a directory), run via `npm run <script> --workspace=express-static-serve`:
+a directory; a relative one is read from where `npm` was run), run via
+`npm run <script> --workspace=express-static-serve`:
 
 - `precompress` writes the `.zst`/`.br`/`.gz`/`.zz` variants and the manifest. It skips a file
-  whose content, variants, and compression policy are unchanged, and it never writes through a
-  symlink. What gets compressed is tuned in `scripts/compression-policy.js`.
+  whose content, variants, and compression policy are unchanged (it decompresses each variant
+  to compare it, so a damaged one is rewritten), and it never writes through a symlink. What
+  gets compressed is tuned in `scripts/compression-policy.js`.
 - `verify-dist` checks the layout, the variants, and the manifest.
 - `check-csp` lints the HTML against the Content-Security-Policy the server sends.
 - `prepare-dist` runs `precompress`, then `verify-dist`, then `check-csp`, and runs both checks
@@ -238,8 +246,8 @@ Tests and checks:
   --ignore-scripts=false`), `engine-strict=true` (installs fail outside the `engines` range), and
   `min-release-age=7` (npm resolves only versions published at least 7 days ago; versions already
   in the lockfile are unaffected, and `npm update <pkg> --min-release-age=0` adopts a fix sooner).
-  `packageManager` pins npm with an integrity hash. `test/supply-chain.test.js` enforces both
-  settings, plus that the lockfile only resolves from `https://registry.npmjs.org/` with
+  `packageManager` pins npm with an integrity hash. `test/supply-chain.test.js` enforces all
+  three settings, plus that the lockfile only resolves from `https://registry.npmjs.org/` with
   integrity hashes and no git, file, or URL dependency specs, and that the two `package.json`
   files carry the same version with `pm2` only in the root.
 - **Lockfile integrity:** if `package-lock.json` is missing `resolved` or `integrity` fields,
@@ -277,8 +285,8 @@ Tests and checks:
   contents: read` with wider grants only at job level, and every job that runs on a runner has a
   `timeout-minutes` (a job that calls a reusable workflow, such as the two OSV Scanner jobs,
   cannot take one). `release.yml` only releases a tag whose commit is on `main`, and does not use
-  the npm cache, because its job holds a write token. Every `actions/checkout` sets `persist-credentials: false`, and no `run:` script may contain a
-  `${{ }}` expression: event fields and step outputs (an issue body, a model's reply) can be
+  the npm cache, because its job holds a write token. Every `actions/checkout` sets
+  `persist-credentials: false`, and no `run:` script may contain a `${{ }}` expression: event fields and step outputs (an issue body, a model's reply) can be
   attacker-controlled, so pass them through `env:` and quote the variable. Every registry image
   used in a `run:` script is pinned by digest; the Trivy image in `container.yml` is updated by
   hand, because Dependabot does not see it. The long pinned lines exceed 100 characters, which the
@@ -300,8 +308,8 @@ Tests and checks:
   `.editorconfig-checker.json`, `.jscpd.json`, `.textlintrc`, `.codespellrc`, `.yaml-lint.yml`,
   `zizmor.yaml`, and for Python (`.claude/lib/command_guard.py`) `.python-black`, `.ruff.toml`,
   `.flake8`, and `.isort.cfg`, which all set the 100 character limit (the defaults are 88 for
-  Black and 120 for Ruff's formatter, which disagree). Prettier reads the root `.prettierrc.json` and `.prettierignore` (Markdown is
-  ignored there). Biome is switched off in the workflow because it conflicts with Prettier and
+  Black and 120 for Ruff's formatter, which disagree). Prettier reads the root
+  `.prettierrc.json` and `.prettierignore` (Markdown is ignored there). Biome is switched off in the workflow because it conflicts with Prettier and
   ESLint; setting `VALIDATE_<LINTER>: false` only disables that one.
 - **Run super-linter locally:** it needs Docker, an `amd64` image, and a clean tree because it
   reads tracked files only, so stage new files first (`git add -N`) or add

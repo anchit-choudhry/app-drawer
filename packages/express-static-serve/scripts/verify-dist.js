@@ -1,9 +1,9 @@
 const fs = require("fs");
 const path = require("path");
-const zlib = require("zlib");
 const {
   MANIFEST_NAME,
   VARIANT_EXTENSIONS,
+  DECODERS,
   isVariant,
   scanDist,
   resolveDistDir,
@@ -11,13 +11,6 @@ const {
 } = require("./dist-common");
 const { sha256, toKey, readManifest } = require("./dist-manifest");
 
-// Keyed by the file extension express-static-gzip matches on (see server.js).
-const decoders = {
-  br: zlib.brotliDecompressSync,
-  gz: zlib.gunzipSync,
-  zz: zlib.inflateSync,
-  zst: zlib.zstdDecompressSync,
-};
 const REQUIRED_FILES = ["index.html"];
 
 // Compares dist/ with what precompress recorded, so a file that was added, changed, or lost
@@ -89,7 +82,7 @@ function verifyDist(dir) {
 
   for (const file of files) {
     const extension = path.extname(file).slice(1);
-    if (!decoders[extension]) {
+    if (!DECODERS[extension]) {
       continue;
     }
 
@@ -101,7 +94,7 @@ function verifyDist(dir) {
 
     let decoded;
     try {
-      decoded = decoders[extension](fs.readFileSync(file));
+      decoded = DECODERS[extension](fs.readFileSync(file));
     } catch {
       problems.push(`${label(file)}: cannot be decompressed`);
       continue;

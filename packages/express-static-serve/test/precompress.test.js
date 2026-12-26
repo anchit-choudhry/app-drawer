@@ -228,6 +228,35 @@ describe("precompress and the manifest", () => {
     assert.equal(fs.existsSync(`${file}.br`), false);
   });
 
+  // verify-dist reports such a variant as stale, so prepare-dist could never pass again if
+  // precompress took the unchanged source to mean that there was nothing to do.
+  for (const [name, content] of [
+    ["holds other content", zlib.brotliCompressSync("older build")],
+    ["cannot be decompressed", "not brotli"],
+  ]) {
+    test(`a variant that ${name} is written again`, () => {
+      const file = write("app.js", compressible);
+      precompress(workDir);
+      fs.writeFileSync(`${file}.br`, content);
+      const summary = precompress(workDir);
+      assert.equal(summary.compressed, 1);
+      const decoded = zlib.brotliDecompressSync(fs.readFileSync(`${file}.br`));
+      assert.equal(decoded.toString(), compressible);
+    });
+  }
+
+  test("does not write the manifest through a symlink", () => {
+    const outside = path.join(workDir, "outside.txt");
+    fs.writeFileSync(outside, "must stay exactly as it is");
+    const served = path.join(workDir, "served");
+    fs.mkdirSync(served);
+    fs.writeFileSync(path.join(served, "app.js"), compressible);
+    fs.symlinkSync(outside, path.join(served, ".dist-manifest.json"));
+    precompress(served);
+    assert.equal(fs.readFileSync(outside, "utf8"), "must stay exactly as it is");
+    assert.equal(fs.lstatSync(path.join(served, ".dist-manifest.json")).isSymbolicLink(), false);
+  });
+
   test("a manifest written under another compression policy forces a full run", () => {
     write("app.js", compressible);
     precompress(workDir);

@@ -1,12 +1,22 @@
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 
-const DEFAULT_DIST_DIR = path.join(__dirname, "..", "dist");
+const PACKAGE_ROOT = path.join(__dirname, "..");
+const DEFAULT_DIST_DIR = path.join(PACKAGE_ROOT, "dist");
 
 const MANIFEST_NAME = ".dist-manifest.json";
 const WELL_KNOWN_DIR = ".well-known";
 // Keyed by the file extension express-static-gzip matches on (see server.js).
 const VARIANT_EXTENSIONS = ["br", "gz", "zz", "zst"];
+
+// How to read each variant back, under the same keys.
+const DECODERS = {
+  br: zlib.brotliDecompressSync,
+  gz: zlib.gunzipSync,
+  zz: zlib.inflateSync,
+  zst: zlib.zstdDecompressSync,
+};
 
 const isVariant = (file) => VARIANT_EXTENSIONS.some((extension) => file.endsWith(`.${extension}`));
 
@@ -43,8 +53,18 @@ function listFiles(dir) {
 }
 
 // The directory a command line script works on: its first argument, else the package's dist/.
-function resolveDistDir(arg) {
-  return path.resolve(arg || DEFAULT_DIST_DIR);
+// `npm run` moves into the package before it runs a script, and keeps the directory the command
+// was typed in as INIT_CWD, so a relative argument is meant from there. INIT_CWD counts only in
+// a run of this package's own scripts: these write and delete files, so a value left over from
+// another npm run must not move them.
+function resolveDistDir(arg, env = process.env) {
+  if (!arg) {
+    return DEFAULT_DIST_DIR;
+  }
+  const cwd = process.cwd();
+  const ownRun =
+    cwd === PACKAGE_ROOT && env.npm_package_json === path.join(PACKAGE_ROOT, "package.json");
+  return path.resolve((ownRun && env.INIT_CWD) || cwd, arg);
 }
 
 // Prints the outcome of a check and tells the caller whether it passed, so the scripts that
@@ -65,6 +85,7 @@ module.exports = {
   MANIFEST_NAME,
   WELL_KNOWN_DIR,
   VARIANT_EXTENSIONS,
+  DECODERS,
   isVariant,
   scanDist,
   listFiles,
